@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="جولة الصباح">
+    <title>جولة الصباح | Morning Round</title>
+    <style>
+        :root { --primary:#004b87; --primary-dark:#003666; --secondary:#f4f7f6; --text:#333; --border:#e0e0e0; --ok:#1b7f5c; }
+        * { box-sizing: border-box; }
+        body { font-family:'Tahoma',Arial,sans-serif; background:var(--secondary); margin:0; color:var(--text); }
+        header { background:#fff; padding:14px 20px; box-shadow:0 2px 10px rgba(0,0,0,.05); position:sticky; top:0; z-index:100; text-align:center; }
+        header h1 { margin:0; font-size:20px; color:var(--primary); }
+        header .sub { margin-top:4px; font-size:13px; color:#666; }
+        .container { max-width:760px; margin:18px auto; padding:0 14px 60px; }
+        .today { background:#fff; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:14px; line-height:1.8; border-right:5px solid var(--primary); box-shadow:0 4px 6px rgba(0,0,0,.03); }
+        .today b { color:var(--primary); }
+        .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+        .bar button { flex:1 1 140px; padding:11px; border:1px solid var(--primary); background:#fff; color:var(--primary); border-radius:8px; font:inherit; font-weight:bold; font-size:14px; cursor:pointer; }
+        .bar button:active { background:#eaf1fa; }
+        .card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:10px; display:flex; align-items:center; gap:12px; box-shadow:0 2px 4px rgba(0,0,0,.02); }
+        .card.off { opacity:.55; }
+        .card input[type=checkbox] { width:24px; height:24px; accent-color:var(--primary); flex:none; }
+        .name { flex:1; min-width:0; }
+        .name .ar { font-weight:bold; font-size:16px; color:#2c3e50; }
+        .name .en { font-size:12px; color:#777; direction:ltr; text-align:right; }
+        .copies { display:flex; align-items:center; gap:6px; flex:none; }
+        .copies button { width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#f7f9fb; font-size:18px; font-weight:bold; color:var(--primary); cursor:pointer; }
+        .copies span { min-width:24px; text-align:center; font-weight:bold; font-size:16px; }
+        .copies small { font-size:11px; color:#777; margin-inline-start:2px; }
+        .open { flex:none; padding:9px 12px; background:var(--primary); color:#fff; text-decoration:none; border-radius:6px; font-size:13px; font-weight:bold; }
+        .open:active { background:var(--primary-dark); }
+        .main { position:sticky; bottom:0; background:linear-gradient(transparent, var(--secondary) 28%); padding:20px 0 14px; }
+        .go { width:100%; padding:15px; border:0; border-radius:10px; background:var(--primary); color:#fff; font:inherit; font-size:17px; font-weight:bold; cursor:pointer; box-shadow:0 6px 14px rgba(0,75,135,.28); }
+        .go:disabled { background:#9db4c9; box-shadow:none; }
+        .result { display:none; margin-top:10px; background:#fff; border:2px solid var(--ok); border-radius:10px; padding:12px 14px; text-align:center; }
+        .result.show { display:block; }
+        .result a { display:block; margin-top:8px; padding:13px; background:var(--ok); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:16px; }
+        .msg { margin-top:10px; font-size:13px; color:#b00020; text-align:center; min-height:1em; }
+        .tip { font-size:12.5px; color:#666; line-height:1.8; margin-top:14px; text-align:center; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>جولة الصباح</h1>
+        <div class="sub">تفتيش المشرف الصباحي | مستشفى سبت العلاية العام - المختبر</div>
+    </header>
+
+    <div class="container">
+        <div class="today" id="today"></div>
+
+        <div class="bar">
+            <button type="button" id="all">✔ تحديد كل الأقسام</button>
+            <button type="button" id="none">✘ إلغاء التحديد</button>
+            <button type="button" id="reset">↺ نسخة لكل قسم</button>
+        </div>
+
+        <div id="list"></div>
+
+        <div class="main">
+            <button type="button" class="go" id="go">🖨️ تجهيز الطباعة</button>
+            <div class="result" id="result">
+                <div id="resultInfo"></div>
+                <a id="resultLink" href="#" target="_blank" rel="noopener">👁️ فتح ملف الطباعة</a>
+            </div>
+            <div class="msg" id="msg"></div>
+        </div>
+
+        <div class="tip">
+            حدّد الأقسام وعدد النسخ (نسخة لكل موظف تفتّشه)، ثم اضغط «تجهيز الطباعة»، وبعدها «فتح ملف الطباعة» واطبع منه.<br>
+            لطباعة قسم واحد فقط اضغط «فتح» بجانب اسمه.
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script>
+    (function () {
+        var SECTIONS = [
+            { id: 'reception', ar: 'الاستقبال',               en: 'Reception' },
+            { id: 'virology',  ar: 'الفيروسات',               en: 'Virology' },
+            { id: 'chem',      ar: 'الكيمياء الحيوية',        en: 'Clinical Chemistry' },
+            { id: 'hormones',  ar: 'الهرمونات',               en: 'Hormones (Immunoassay)' },
+            { id: 'bb',        ar: 'بنك الدم',                en: 'Blood Bank' },
+            { id: 'hema',      ar: 'الهيماتولوجي والتخثر',    en: 'Hematology & Coagulation' },
+            { id: 'micro',     ar: 'الأحياء الدقيقة',         en: 'Microbiology' },
+            { id: 'para',      ar: 'الطفيليات والبول والبراز', en: 'Parasitology, Urine & Stool' },
+            { id: 'sero',      ar: 'السيرولوجيا',             en: 'Serology' }
+        ];
+        var KEY = 'morning-round-v1';
+        var state = {};
+        SECTIONS.forEach(function (s) { state[s.id] = { on: true, n: 1 }; });
+        try {
+            var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+            if (saved) SECTIONS.forEach(function (s) { if (saved[s.id]) state[s.id] = saved[s.id]; });
+        } catch (e) {}
+        function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+        function file(id) { return 'sup_check_' + id + '.pdf'; }
+
+        // التاريخ
+        try {
+            var d = new Date();
+            var g = d.toLocaleDateString('ar-SA-u-ca-gregory', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            var h = d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('today').innerHTML = '<b>اليوم:</b> ' + g + '<br><b>الهجري:</b> ' + h;
+        } catch (e) { document.getElementById('today').textContent = ''; }
+
+        var list = document.getElementById('list');
+        function render() {
+            list.innerHTML = '';
+            SECTIONS.forEach(function (s) {
+                var st = state[s.id];
+                var el = document.createElement('div');
+                el.className = 'card' + (st.on ? '' : ' off');
+                el.innerHTML =
+                    '<input type="checkbox" id="c-' + s.id + '" ' + (st.on ? 'checked' : '') + ' aria-label="' + s.ar + '">' +
+                    '<label class="name" for="c-' + s.id + '"><div class="ar">' + s.ar + '</div><div class="en">' + s.en + '</div></label>' +
+                    '<div class="copies"><button type="button" data-d="-1" aria-label="أنقص">−</button><span>' + st.n + '</span><button type="button" data-d="1" aria-label="زِد">+</button><small>نسخة</small></div>' +
+                    '<a class="open" href="' + file(s.id) + '" target="_blank" rel="noopener">فتح</a>';
+                el.querySelector('input').addEventListener('change', function (e) { st.on = e.target.checked; save(); render(); updateGo(); });
+                Array.prototype.forEach.call(el.querySelectorAll('.copies button'), function (b) {
+                    b.addEventListener('click', function () {
+                        st.n = Math.max(1, Math.min(50, st.n + parseInt(b.getAttribute('data-d'), 10)));
+                        if (!st.on) st.on = true;
+                        save(); render(); updateGo();
+                    });
+                });
+                list.appendChild(el);
+            });
+        }
+
+        var go = document.getElementById('go');
+        function totalPages() {
+            var t = 0;
+            SECTIONS.forEach(function (s) { if (state[s.id].on) t += state[s.id].n; });
+            return t;
+        }
+        function updateGo() {
+            var t = totalPages();
+            go.disabled = t === 0;
+            go.textContent = t === 0 ? 'اختر قسماً واحداً على الأقل' : '🖨️ تجهيز الطباعة (' + t + ' صفحة)';
+            document.getElementById('result').classList.remove('show');
+        }
+
+        document.getElementById('all').addEventListener('click', function () { SECTIONS.forEach(function (s) { state[s.id].on = true; }); save(); render(); updateGo(); });
+        document.getElementById('none').addEventListener('click', function () { SECTIONS.forEach(function (s) { state[s.id].on = false; }); save(); render(); updateGo(); });
+        document.getElementById('reset').addEventListener('click', function () { SECTIONS.forEach(function (s) { state[s.id] = { on: true, n: 1 }; }); save(); render(); updateGo(); });
+
+        var cache = {};
+        var lastUrl = null;
+        function load(id) {
+            if (cache[id]) return Promise.resolve(cache[id]);
+            return fetch(file(id)).then(function (r) {
+                if (!r.ok) throw new Error('تعذّر تحميل ' + file(id));
+                return r.arrayBuffer();
+            }).then(function (buf) { cache[id] = buf; return buf; });
+        }
+
+        go.addEventListener('click', function () {
+            var msg = document.getElementById('msg');
+            msg.textContent = '';
+            if (!window.PDFLib) { msg.textContent = 'تعذّر تحميل مكتبة الدمج (تحتاج اتصالاً بالإنترنت). استخدم زر «فتح» بجانب كل قسم.'; return; }
+            var chosen = SECTIONS.filter(function (s) { return state[s.id].on; });
+            if (!chosen.length) return;
+            go.disabled = true; go.textContent = '… جارٍ التجهيز';
+            var out;
+            PDFLib.PDFDocument.create().then(function (doc) {
+                out = doc;
+                return chosen.reduce(function (p, s) {
+                    return p.then(function () {
+                        return load(s.id).then(function (buf) { return PDFLib.PDFDocument.load(buf); }).then(function (src) {
+                            var n = state[s.id].n, i = 0;
+                            function once() {
+                                if (i >= n) return Promise.resolve();
+                                i++;
+                                return out.copyPages(src, src.getPageIndices()).then(function (pages) {
+                                    pages.forEach(function (pg) { out.addPage(pg); });
+                                    return once();
+                                });
+                            }
+                            return once();
+                        });
+                    });
+                }, Promise.resolve());
+            }).then(function () { return out.save(); }).then(function (bytes) {
+                if (lastUrl) URL.revokeObjectURL(lastUrl);
+                lastUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+                var a = document.getElementById('resultLink');
+                a.href = lastUrl;
+                document.getElementById('resultInfo').textContent = 'جاهز: ' + out.getPageCount() + ' صفحة من ' + chosen.length + ' قسم';
+                document.getElementById('result').classList.add('show');
+                var t = totalPages();
+                go.disabled = false; go.textContent = '🖨️ تجهيز الطباعة (' + t + ' صفحة)';
+            }).catch(function (e) {
+                msg.textContent = 'حدث خطأ: ' + (e && e.message ? e.message : e);
+                updateGo();
+            });
+        });
+
+        render(); updateGo();
+    })();
+    </script>
+</body>
+</html>
